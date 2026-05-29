@@ -1,0 +1,167 @@
+<nav class="navbar">
+  <div class="nav-container">
+    <div class="logo">Mon<span>Transporteur</span>.tn</div>
+    <ul class="nav-links">
+      <li><a href="#">Accueil</a></li>
+      <li class="highlight-item">
+        <a href="#">Offres de fret <span class="badge-new">Nouveau</span></a>
+        <div class="submenu">
+          <a href="#" (click)="onQuickFilter('zone', $event)">📍 Par zone</a>
+          <a href="#" (click)="onQuickFilter('tonnage', $event)">⚖️ Par tonnage</a>
+          <a href="#" (click)="onQuickFilter('dispo', $event)">⏱️ Disponibilité immédiate</a>
+        </div>
+      </li>
+      <li><a href="#">Déposer une demande</a></li>
+      <li><a href="#">Mes réservations</a></li>
+      <li><a href="#">Transporteurs</a></li>
+      <li><a href="#">Tarifs & Conditions</a></li>
+      <li><a href="#">Aide / Contact</a></li>
+      <li><a href="#" class="btn-outline"><i class="fas fa-user"></i> Profil</a></li>
+    </ul>
+  </div>
+</nav>
+
+<div class="hero-search">
+  <div class="search-card">
+    <div class="search-row">
+      <div class="input-group full-width">
+        <label>🚚 Lieu de prise en charge</label>
+        <input type="text" [(ngModel)]="pickup" placeholder="ex: Tunis, Sfax, Sousse...">
+      </div>
+      <div class="input-group">
+        <label>📅 Date & heure</label>
+        <input type="datetime-local" [(ngModel)]="date">
+      </div>
+      <div class="input-group">
+        <label>📍 Lieu livraison (optionnel)</label>
+        <input type="text" [(ngModel)]="delivery" placeholder="Rayon / adresse">
+      </div>
+      <div>
+        <button class="geo-btn" (click)="useGeolocation()"><i class="fas fa-location-dot"></i> Ma position</button>
+      </div>
+      <div>
+        <button class="search-btn" (click)="applyFilters()"><i class="fas fa-search"></i> Rechercher</button>
+      </div>
+      <div>
+        <button class="map-toggle-btn" (click)="toggleMap()"><i class="fas fa-map"></i> Carte</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="results-layout">
+  <aside class="filters-sidebar">
+    <h4>Filtres</h4>
+    <div class="filter-group">
+      <label>Zone géographique</label>
+      <select [(ngModel)]="zoneFilter" (change)="applyFilters()">
+        <option value="">Toutes zones</option>
+        <option value="Tunis">Tunis</option>
+        <option value="Sfax">Sfax</option>
+        <option value="Sousse">Sousse</option>
+        <option value="Kairouan">Kairouan</option>
+      </select>
+    </div>
+    <div class="filter-group">
+      <label>Tonnage (tonnes)</label>
+      <select [(ngModel)]="tonnageFilter" (change)="applyFilters()">
+        <option value="">Tous</option>
+        <option value="1">&lt; 1t</option>
+        <option value="1-3">1 - 3t</option>
+        <option value="3-6">3 - 6t</option>
+        <option value="6">&gt; 6t</option>
+      </select>
+    </div>
+    <div class="filter-group">
+      <label>Type véhicule</label>
+      <select [(ngModel)]="typeFilter" (change)="applyFilters()">
+        <option value="">Tous</option>
+        <option value="fourgon">Fourgon</option>
+        <option value="plateau">Plateau</option>
+        <option value="benne">Benne</option>
+        <option value="remorque">Remorque</option>
+      </select>
+    </div>
+    <div class="filter-group">
+      <label>Tarif au km (DT) : <span>{{ priceLabel }}</span></label>
+      <input type="range" min="0" max="10" step="0.5" [(ngModel)]="priceRange" (change)="applyFilters()">
+    </div>
+    <div class="filter-group">
+      <label>Équipements</label>
+      <div class="checkbox-group">
+        <label><input type="checkbox" [(ngModel)]="equipmentFilter.hayon" (change)="applyFilters()"> Hayon</label>
+        <label><input type="checkbox" [(ngModel)]="equipmentFilter.frigo" (change)="applyFilters()"> Frigo</label>
+        <label><input type="checkbox" [(ngModel)]="equipmentFilter.attelage" (change)="applyFilters()"> Attelage</label>
+      </div>
+    </div>
+    <div class="filter-group">
+      <label>Matricule exact</label>
+      <input type="text" [(ngModel)]="matriculeFilter" (input)="applyFilters()" placeholder="ex: 125 TU 2025">
+    </div>
+    <button class="reset-button" (click)="resetFilters()">Réinitialiser</button>
+  </aside>
+
+  <div class="main-content">
+    <div class="map-container" *ngIf="mapVisible">
+      <div #mapContainer id="map"></div>
+    </div>
+    <div class="vehicle-header">
+      <div>
+        <h3>{{ filterSummary }}</h3>
+        <p class="subtitle">Résultats basés sur les critères sélectionnés.</p>
+      </div>
+    </div>
+    <div class="vehicle-list">
+      <ng-container *ngIf="filteredVehicles.length; else noResults">
+        <article class="vehicle-card" *ngFor="let vehicle of filteredVehicles">
+          <div class="vehicle-img">{{ vehicle.imageIcon }}</div>
+          <div class="vehicle-info">
+            <div class="vehicle-title">
+              <span>{{ vehicle.title }}</span>
+              <span class="price-tag">{{ vehicle.pricePerKm | number:'1.1-1' }} DT/km</span>
+            </div>
+            <div class="vehicle-meta">
+              <span>{{ vehicle.zone }}</span>
+              <span>{{ vehicle.tonnage }}t</span>
+              <span>{{ vehicle.type }}</span>
+              <span>{{ vehicle.availability }}</span>
+            </div>
+            <p>{{ vehicle.description }}</p>
+            <div class="vehicle-meta">
+              <span><strong>Départ :</strong> {{ vehicle.departure }}</span>
+              <span><strong>Arrivée :</strong> {{ vehicle.arrival }}</span>
+              <span><strong>Matricule :</strong> {{ vehicle.matricule }}</span>
+            </div>
+          </div>
+          <div class="vehicle-actions">
+            <button class="btn-detail" (click)="selectVehicle(vehicle)">Voir détails</button>
+          </div>
+        </article>
+      </ng-container>
+      <ng-template #noResults>
+        <div class="no-results">Aucune offre ne correspond aux critères sélectionnés.</div>
+      </ng-template>
+    </div>
+  </div>
+</div>
+
+<div class="modal" *ngIf="selectedVehicle" (click)="closeModal()">
+  <div class="modal-content" (click)="$event.stopPropagation()">
+    <div class="close-modal" (click)="closeModal()">&times;</div>
+    <h2>{{ selectedVehicle.title }}</h2>
+    <p class="modal-meta">{{ selectedVehicle.zone }} • {{ selectedVehicle.tonnage }}t • {{ selectedVehicle.type }}</p>
+    <p>{{ selectedVehicle.description }}</p>
+    <ul class="modal-list">
+      <li><strong>Matricule :</strong> {{ selectedVehicle.matricule }}</li>
+      <li><strong>Départ :</strong> {{ selectedVehicle.departure }}</li>
+      <li><strong>Arrivée :</strong> {{ selectedVehicle.arrival }}</li>
+      <li><strong>Équipements :</strong> {{ selectedVehicle.equipment.join(', ') || 'Aucun' }}</li>
+      <li><strong>Prix :</strong> {{ selectedVehicle.pricePerKm | number:'1.1-1' }} DT/km</li>
+    </ul>
+    <button class="search-btn" (click)="closeModal()">Fermer</button>
+  </div>
+</div>
+
+<footer>
+  © 2026 MonTransporteur.tn — Service de recherche de chargement et véhicules de fret.
+</footer>
